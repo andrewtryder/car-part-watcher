@@ -16,6 +16,7 @@ import {
 import {
   createListingUpdatedEvent,
   createNewListingEvent,
+  isPriceDropEvent,
   listInboxNotifications,
   markAllNotificationsRead,
   markNotificationRead,
@@ -151,6 +152,55 @@ Deno.test("runtime validation accepts valid V1 and rejects malformed payloads", 
   assertThrows(
     () => parseNotificationEventV1({ ...valid, schedule: {} }),
     NotificationPayloadValidationError,
+  );
+});
+
+Deno.test("isPriceDropEvent detects price reductions across price fields", () => {
+  assertEquals(
+    isPriceDropEvent("listing_updated", {
+      changes: [{ field: "priceDisplay", oldValue: "$150", newValue: "$120" }],
+    }),
+    true,
+  );
+  assertEquals(
+    isPriceDropEvent("listing_updated", {
+      changes: [{
+        field: "price_display",
+        oldValue: "$99.50",
+        newValue: "$79",
+      }],
+    }),
+    true,
+  );
+  assertEquals(
+    isPriceDropEvent("listing_updated", {
+      changes: [{ field: "price_amount", oldValue: "200", newValue: "175" }],
+    }),
+    true,
+  );
+  assertEquals(
+    isPriceDropEvent("listing_updated", {
+      changes: [{ field: "priceDisplay", oldValue: "$100", newValue: "$120" }],
+    }),
+    false,
+  );
+  assertEquals(
+    isPriceDropEvent("listing_updated", {
+      changes: [{ field: "priceDisplay", oldValue: "$100", newValue: "$100" }],
+    }),
+    false,
+  );
+  assertEquals(
+    isPriceDropEvent("listing_updated", {
+      changes: [{ field: "priceDisplay", oldValue: "Call", newValue: "$100" }],
+    }),
+    false,
+  );
+  assertEquals(
+    isPriceDropEvent("new_listing", {
+      changes: [{ field: "priceDisplay", oldValue: "$150", newValue: "$100" }],
+    }),
+    false,
   );
 });
 

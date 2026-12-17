@@ -57,10 +57,18 @@ function fromWatch(value: Watch): WatchDraft {
   return { ...draft, refinementLabel: value.refinement?.label };
 }
 
+interface WatchRunSummary {
+  startedAt?: string;
+  listingCount?: number;
+  newListingCount?: number;
+}
+
 export function WatchList() {
   const navigate = useNavigate();
   const [items, setItems] = useState<Watch[]>();
-  const [lastRuns, setLastRuns] = useState<Record<string, string>>({});
+  const [runSummaries, setRunSummaries] = useState<
+    Record<string, WatchRunSummary>
+  >({});
   const [message, setMessage] = useState<string>();
   const [deleteConfirm, setDeleteConfirm] = useState<
     {
@@ -73,11 +81,18 @@ export function WatchList() {
     try {
       const [loaded, board] = await Promise.all([watches(), dashboard()]);
       setItems(loaded);
-      setLastRuns(Object.fromEntries(
-        board.watches.flatMap((item) =>
-          item.lastRun?.startedAt ? [[item.id, item.lastRun.startedAt]] : []
+      setRunSummaries(
+        Object.fromEntries(
+          board.watches.map((item) => [
+            item.id,
+            {
+              startedAt: item.lastRun?.startedAt,
+              listingCount: item.lastRun?.listingCount,
+              newListingCount: item.lastRun?.newListingCount,
+            },
+          ]),
         ),
-      ));
+      );
     } catch (error) {
       setMessage(
         error instanceof Error
@@ -89,7 +104,7 @@ export function WatchList() {
 
   useEffect(() => {
     load();
-  }, []);
+  }, [load]);
 
   const update = async (item: Watch, changes: Partial<WatchDraft>) => {
     try {
@@ -178,109 +193,134 @@ export function WatchList() {
         )
         : (
           <section className="watchGrid">
-            {items.map((item) => (
-              <article className="watch" key={item.id}>
-                <div className="watchTop">
-                  <div>
-                    <Link className="cardTitleLink" to={`/watches/${item.id}`}>
-                      {item.name}
-                    </Link>
-                    <p>
-                      {[item.year, item.makeModel, item.part].filter(Boolean)
-                        .join(" · ")}
-                    </p>
+            {items.map((item) => {
+              const summary = runSummaries[item.id];
+              return (
+                <article className="watch" key={item.id}>
+                  <div className="watchTop">
+                    <div>
+                      <Link
+                        className="cardTitleLink"
+                        to={`/watches/${item.id}`}
+                      >
+                        {item.name}
+                      </Link>
+                      <p>
+                        {[item.year, item.makeModel, item.part].filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                    </div>
+                    <span className="statusMeta statusMeta--outline">
+                      {item.enabled ? "Enabled" : "Disabled"}
+                    </span>
                   </div>
-                  <span className={`badge ${item.enabled ? "green" : "slate"}`}>
-                    {item.enabled ? "Enabled" : "Disabled"}
-                  </span>
-                </div>
 
-                <div className="badges">
-                  <WatchHealthBadge health={item.health} />
-                  <span
-                    className={`badge ${
-                      item.scheduleEnabled ? "blue" : "slate"
-                    }`}
-                  >
-                    {item.scheduleEnabled
-                      ? frequencies[item.runFrequency]
-                      : "Not scheduled"}
-                  </span>
-                  {item.refinement?.label && (
-                    <span className="statusMeta">{item.refinement.label}</span>
+                  <div className="badges">
+                    <WatchHealthBadge health={item.health} />
+                    <span className="statusMeta">
+                      {item.scheduleEnabled
+                        ? frequencies[item.runFrequency]
+                        : "Not scheduled"}
+                    </span>
+                    {item.refinement?.label && (
+                      <span className="statusMeta statusMeta--outline">
+                        {item.refinement.label}
+                      </span>
+                    )}
+                  </div>
+
+                  {item.health?.status === "failing" && (
+                    <p className="notice error" aria-live="polite">
+                      {failureMessage(item.health) ?? "Scheduled search failed"}
+                    </p>
                   )}
-                </div>
 
-                {item.health?.status === "failing" && (
-                  <p className="notice error" aria-live="polite">
-                    {failureMessage(item.health) ?? "Scheduled search failed"}
-                  </p>
-                )}
+                  <dl>
+                    <div>
+                      <dt>Last run</dt>
+                      <dd className="tnum">
+                        {formatDate(summary?.startedAt, undefined, {
+                          fallback: "—",
+                        })}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Active listings</dt>
+                      <dd className="tnum">
+                        {summary?.listingCount ?? "—"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>New</dt>
+                      <dd
+                        className={`tnum ${
+                          (summary?.newListingCount ?? 0) > 0
+                            ? "newHighlight"
+                            : ""
+                        }`}
+                      >
+                        {summary?.newListingCount ?? "—"}
+                      </dd>
+                    </div>
+                  </dl>
 
-                <div className="stats detailStats">
-                  <article className="stat stat--small">
-                    <p className="eyebrow">Last run</p>
-                    <strong className="tnum">
-                      {formatDate(lastRuns[item.id], undefined, {
-                        fallback: "—",
-                      })}
-                    </strong>
-                  </article>
-                </div>
-
-                <div className="actions cardActions">
-                  <Link className="buttonLink quiet" to={`/watches/${item.id}`}>
-                    Open
-                  </Link>
-                  <button
-                    type="button"
-                    disabled={running === item.id}
-                    onClick={() => execute(item)}
-                    className="buttonLink quiet"
-                  >
-                    {running === item.id ? "Running…" : "Run"}
-                  </button>
-                  <details className="overflowMenu">
-                    <summary
-                      className="overflowMenuTrigger"
-                      aria-label="More actions"
+                  <div className="actions cardActions">
+                    <Link
+                      className="buttonLink quiet"
+                      to={`/watches/${item.id}`}
                     >
-                      ⋯
-                    </summary>
-                    <ul className="overflowMenuList">
-                      <li>
-                        <button
-                          type="button"
-                          className="overflowMenuItem"
-                          onClick={() => navigate(`/watches/${item.id}/edit`)}
-                        >
-                          Edit
-                        </button>
-                      </li>
-                      <li>
-                        <button
-                          type="button"
-                          className="overflowMenuItem quiet"
-                          onClick={() =>
-                            update(item, { enabled: !item.enabled })}
-                        >
-                          {item.enabled ? "Disable" : "Enable"}
-                        </button>
-                      </li>
-                      <li>
-                        <button
-                          type="button"
-                          className="overflowMenuItem danger"
-                          onClick={() => remove(item)}
-                        >
-                          Delete
-                        </button>
-                      </li>
-                    </ul>
-                  </details>
-                </div>
-              </article>
-            ))}
+                      Open
+                    </Link>
+                    <button
+                      type="button"
+                      disabled={running === item.id}
+                      onClick={() => execute(item)}
+                      className="buttonLink quiet"
+                    >
+                      {running === item.id ? "Running…" : "Run"}
+                    </button>
+                    <details className="overflowMenu">
+                      <summary
+                        className="overflowMenuTrigger"
+                        aria-label="More actions"
+                      >
+                        ⋯
+                      </summary>
+                      <ul className="overflowMenuList">
+                        <li>
+                          <button
+                            type="button"
+                            className="overflowMenuItem"
+                            onClick={() => navigate(`/watches/${item.id}/edit`)}
+                          >
+                            Edit
+                          </button>
+                        </li>
+                        <li>
+                          <button
+                            type="button"
+                            className="overflowMenuItem quiet"
+                            onClick={() =>
+                              update(item, { enabled: !item.enabled })}
+                          >
+                            {item.enabled ? "Disable" : "Enable"}
+                          </button>
+                        </li>
+                        <li>
+                          <button
+                            type="button"
+                            className="overflowMenuItem danger"
+                            onClick={() => remove(item)}
+                          >
+                            Delete
+                          </button>
+                        </li>
+                      </ul>
+                    </details>
+                  </div>
+                </article>
+              );
+            })}
           </section>
         )}
 

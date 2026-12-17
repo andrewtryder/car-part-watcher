@@ -97,8 +97,6 @@ export function detailedMutableChanges(
   const prev = previous as Record<string, unknown>;
   // URL / CDN mirror rotations (imageUrl, photoUrl, quoteUrl) are excluded
   // because they churn without representing a substantive listing change.
-  // URL / CDN mirror rotations (imageUrl, photoUrl, quoteUrl) are excluded
-  // because they churn without representing a substantive listing change.
   const fields: Array<{
     key: keyof NormalizedListing;
     rowKey: string;
@@ -118,6 +116,12 @@ export function detailedMutableChanges(
 
   const changes: ListingFieldChange[] = [];
   for (const { key, rowKey } of fields) {
+    if (
+      key === "priceAmount" &&
+      changes.some((change) => change.field === "priceDisplay")
+    ) {
+      continue;
+    }
     const rawOld = prev[key] !== undefined ? prev[key] : prev[rowKey];
     const oldVal =
       (key === "priceAmount" && rawOld !== undefined && rawOld !== null)

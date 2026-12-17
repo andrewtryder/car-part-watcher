@@ -11,7 +11,6 @@ import {
   type Dashboard,
   dashboard,
   notifications,
-  refreshCatalog,
   refreshUnreadCount,
 } from "./api.ts";
 import { useRunWatch } from "./hooks/useRunWatch.ts";
@@ -48,15 +47,6 @@ const time = (value: string | undefined, zone: string) =>
 const duration = (run: { startedAt?: string; completedAt?: string }) =>
   formatDuration(run);
 
-function Badge(
-  { children, tone = "slate" }: {
-    children: React.ReactNode;
-    tone?: "slate" | "green" | "amber" | "red" | "blue";
-  },
-) {
-  return <span className={`badge ${tone}`}>{children}</span>;
-}
-
 function Stat(
   { label, value, detail }: {
     label: string;
@@ -67,7 +57,7 @@ function Stat(
   return (
     <section className="stat">
       <p className="eyebrow">{label}</p>
-      <strong>{value}</strong>
+      <strong className="tnum">{value}</strong>
       {detail ? <small>{detail}</small> : null}
     </section>
   );
@@ -78,7 +68,6 @@ export function DashboardPage() {
   const [error, setError] = useState<string>();
   const [runningAll, setRunningAll] = useState(false);
   const [message, setMessage] = useState<string>();
-  const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     setError(undefined);
@@ -140,18 +129,6 @@ export function DashboardPage() {
     }
   };
 
-  const refresh = async () => {
-    setRefreshing(true);
-    try {
-      await refreshCatalog();
-      await load();
-    } catch (e) {
-      setMessage(e instanceof Error ? e.message : "Catalog refresh failed");
-    } finally {
-      setRefreshing(false);
-    }
-  };
-
   return (
     <main>
       <header>
@@ -195,7 +172,9 @@ export function DashboardPage() {
                 <Stat
                   label="New Parts"
                   value={data.summary.newPartCount}
-                  detail="Unread listings"
+                  detail={data.summary.modifiedUnreadCount > 0
+                    ? `${data.summary.modifiedUnreadCount.toLocaleString()} updates unread`
+                    : "Unread new listings"}
                 />
               </Link>
               <Link className="statLink" to="/runs">
@@ -239,7 +218,7 @@ export function DashboardPage() {
                     <article className="listRow" key={watch.id}>
                       <div>
                         <Link
-                          className="accentLink"
+                          className="cardTitleLink"
                           to={`/watches/${watch.id}`}
                         >
                           {watch.name}
@@ -278,7 +257,14 @@ export function DashboardPage() {
                     {data.watches.map((watch) => (
                       <article className="listRow" key={watch.id}>
                         <div>
-                          <h3>{watch.name}</h3>
+                          <h3>
+                            <Link
+                              className="cardTitleLink"
+                              to={`/watches/${watch.id}`}
+                            >
+                              {watch.name}
+                            </Link>
+                          </h3>
                           <p className="muted">
                             {watch.criteria.year} {watch.criteria.makeModel} ·
                             {" "}
@@ -289,22 +275,20 @@ export function DashboardPage() {
                           </p>
                           <div className="inlineStatus">
                             <WatchHealthBadge health={watch.health} />
-                            <Badge tone={watch.enabled ? "green" : "slate"}>
+                            <span className="statusMeta statusMeta--outline">
                               {watch.enabled ? "Enabled" : "Disabled"}
-                            </Badge>
-                            {watch.schedule.enabled
-                              ? (
-                                <Badge tone="blue">
-                                  {frequency(watch.schedule.frequency)}
-                                </Badge>
-                              )
-                              : <Badge tone="slate">Not scheduled</Badge>}
+                            </span>
+                            <span className="statusMeta">
+                              {watch.schedule.enabled
+                                ? frequency(watch.schedule.frequency)
+                                : "Not scheduled"}
+                            </span>
                           </div>
                         </div>
                         <div className="listMeta">
                           {(watch.lastRun?.newListingCount ?? 0) > 0
                             ? (
-                              <span className="listStatus listStatusNew">
+                              <span className="listStatus listStatusNew tnum">
                                 {watch.lastRun?.newListingCount} new
                               </span>
                             )
@@ -339,14 +323,6 @@ export function DashboardPage() {
             <section className="section">
               <div className="sectionHead">
                 <h2>Recent activity</h2>
-                <button
-                  type="button"
-                  className="linkButton"
-                  disabled={refreshing}
-                  onClick={refresh}
-                >
-                  {refreshing ? "Refreshing catalog…" : "Refresh catalog"}
-                </button>
               </div>
               {data.recentRuns.length
                 ? (
@@ -409,12 +385,12 @@ export function DashboardPage() {
 
 function ConsoleNav() {
   const location = useLocation();
-  const [unread, setUnread] = useState<number>();
+  const [newUnread, setNewUnread] = useState<number>();
 
   const loadUnread = useCallback(() => {
-    notifications().then((value) => setUnread(value.unreadCount)).catch(() =>
-      undefined
-    );
+    notifications({ limit: 1 }).then((value) =>
+      setNewUnread(value.newListingUnreadCount)
+    ).catch(() => undefined);
   }, []);
 
   useEffect(() => {
@@ -464,7 +440,8 @@ function ConsoleNav() {
             className={({ isActive }) => (isActive ? "active" : "")}
             to="/new-parts"
           >
-            <Bell size={18} /> New parts <em>{unread ?? "0"}</em>
+            <Bell size={18} /> New parts{" "}
+            <em className="tnum">{newUnread ?? "0"}</em>
           </NavLink>
           <NavLink
             className={({ isActive }) => (isActive ? "active" : "")}

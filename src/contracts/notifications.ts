@@ -48,6 +48,7 @@ export interface NotificationDto {
 
 export interface NotificationListDto {
   items: NotificationDto[];
+  totalCount: number;
   unreadCount: number;
   newListingUnreadCount: number;
   modifiedUnreadCount: number;
