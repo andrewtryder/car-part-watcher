@@ -74,10 +74,19 @@ export function isPriceDropEvent(
   });
 }
 
+// Legacy rows stored double-encoded JSONB strings; normalize before reading
+// `->'changes'` so both object and string payloads are matched.
+const NORMALIZED_PAYLOAD_SQL = `(case
+  when jsonb_typeof(e.payload) = 'object' then e.payload
+  when jsonb_typeof(e.payload) = 'string' and pg_input_is_valid(e.payload #>> '{}', 'jsonb')
+    then (e.payload #>> '{}')::jsonb
+  else '{}'::jsonb
+end)`;
+
 const PRICE_DROP_SQL_PREDICATE = `(e.event_type = 'listing_updated' and exists (
   select 1
   from jsonb_array_elements(
-    case when jsonb_typeof(e.payload->'changes') = 'array' then e.payload->'changes' else '[]'::jsonb end
+    case when jsonb_typeof(${NORMALIZED_PAYLOAD_SQL}->'changes') = 'array' then ${NORMALIZED_PAYLOAD_SQL}->'changes' else '[]'::jsonb end
   ) as ch
   where ch->>'field' in ('priceDisplay', 'price_display', 'priceAmount', 'price_amount')
     and ch->>'oldValue' ~ '[0-9]'
@@ -123,8 +132,8 @@ async function createEvent(
   const id = input.id ?? crypto.randomUUID();
   const rows =
     await sql`insert into notification_events (id,watch_id,search_run_id,event_type,listing_id,payload) values (${id},${input.watchId},${input.searchRunId},${input.eventType},${input.listingId},${
-      JSON.stringify(input.payload)
-    }::jsonb) on conflict (search_run_id,listing_id,event_type) do nothing returning id`;
+      sql.json(JSON.parse(JSON.stringify(input.payload)))
+    }) on conflict (search_run_id,listing_id,event_type) do nothing returning id`;
   if (rows.length) {
     await sql`insert into notification_inbox_state (event_id) values (${id})`;
     if (input.createDelivery ?? true) {
@@ -204,7 +213,7 @@ export async function listInboxNotifications(
     ? sql.unsafe(PRICE_DROP_SQL_PREDICATE)
     : sql`(${exactEventType}::text is null or e.event_type=${exactEventType})`;
   const rows =
-    await sql`select e.*, i.read_at, d.id as delivery_id, d.status, d.attempts, d.available_at, d.processed_at, d.last_error_code, d.last_error_message from notification_events e join notification_inbox_state i on i.event_id=e.id left join notification_deliveries d on d.event_id=e.id where (${unread}=false or i.read_at is null) and ${typeClause} and (${watchId}::uuid is null or e.watch_id=${watchId}::uuid) order by e.created_at desc limit ${limit} offset ${offset}`;
+    await sql`select e.*, i.read_at, d.id as delivery_id, d.status, d.attempts, d.available_at, d.processed_at, d.last_error_code, d.last_error_message from notification_events e join notification_inbox_state i on i.event_id=e.id left join notification_deliveries d on d.event_id=e.id where (${unread}=false or i.read_at is null) and ${typeClause} and (${watchId}::uuid is null or e.watch_id=${watchId}::uuid) order by e.created_at desc, e.id desc limit ${limit} offset ${offset}`;
   const totalCountRows =
     await sql`select count(*)::int as count from notification_events e join notification_inbox_state i on i.event_id=e.id where (${unread}=false or i.read_at is null) and ${typeClause} and (${watchId}::uuid is null or e.watch_id=${watchId}::uuid)`;
   const countRows =
