@@ -78,6 +78,48 @@ export function Inbox() {
     }
   };
 
+  const markVisibleRead = async () => {
+    setBusy("visible");
+    try {
+      await Promise.all(
+        (data?.items.filter((item) => !item.readAt) ?? []).map((item) =>
+          markRead(item.id)
+        ),
+      );
+      refreshUnreadCount();
+      await load();
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Could not mark parts as read.",
+      );
+    } finally {
+      setBusy(undefined);
+    }
+  };
+
+  const markModifiedRead = async () => {
+    setBusy("modified");
+    try {
+      await Promise.all(
+        (data?.items.filter(
+          (item) => !item.readAt && item.eventType === "listing_updated",
+        ) ?? []).map((item) => markRead(item.id)),
+      );
+      refreshUnreadCount();
+      await load();
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Could not mark parts as read.",
+      );
+    } finally {
+      setBusy(undefined);
+    }
+  };
+
   const markAll = async () => {
     setBusy("all");
     try {
@@ -114,22 +156,71 @@ export function Inbox() {
         {data?.unreadCount
           ? (
             <div className="headerActions">
-              <button type="button" disabled={busy === "all"} onClick={markAll}>
-                {busy === "all"
-                  ? "Marking read…"
-                  : watchId
-                  ? "Mark all read for this search"
-                  : "Mark all read"}
-              </button>
+              <details className="overflowMenu">
+                <summary
+                  className="overflowMenuTrigger"
+                  aria-label="Mark read options"
+                >
+                  {busy === "all"
+                    ? "Marking read…"
+                    : watchId
+                    ? "Mark all read for this search"
+                    : `Mark all ${data.unreadCount} as read`}
+                </summary>
+                <ul className="overflowMenuList">
+                  <li>
+                    <button
+                      type="button"
+                      className="overflowMenuItem"
+                      disabled={busy === "visible"}
+                      onClick={() => markVisibleRead()}
+                    >
+                      {busy === "visible"
+                        ? "Marking visible…"
+                        : "Mark visible as read"}
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      className="overflowMenuItem"
+                      disabled={busy === "modified"}
+                      onClick={() => markModifiedRead()}
+                    >
+                      {busy === "modified"
+                        ? "Marking modified…"
+                        : "Mark all Modified as read"}
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      className="overflowMenuItem danger"
+                      disabled={busy === "all"}
+                      onClick={() => markAll()}
+                    >
+                      {data.unreadCount > 20
+                        ? `Mark all ${data.unreadCount} as read`
+                        : `Mark all ${data.unreadCount} as read`}
+                    </button>
+                  </li>
+                </ul>
+              </details>
             </div>
           )
           : null}
       </header>
 
       <section className="panel inboxControls">
-        <div className="tabs" aria-label="Notification status">
+        <div
+          className="tabs"
+          role="tablist"
+          aria-label="Notification status"
+        >
           <button
             type="button"
+            role="tab"
+            aria-selected={!all}
             className={!all ? "activeTab" : ""}
             onClick={() => update("status", "")}
           >
@@ -137,6 +228,8 @@ export function Inbox() {
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={all}
             className={all ? "activeTab" : ""}
             onClick={() => update("status", "all")}
           >
@@ -151,6 +244,7 @@ export function Inbox() {
           >
             <option value="">All Notifications</option>
             <option value="new_listing">New Parts Only</option>
+            <option value="price_drop">Price Drops</option>
             <option value="listing_updated">Modified Parts Only</option>
           </select>
         </label>
@@ -166,13 +260,24 @@ export function Inbox() {
             ))}
           </select>
         </label>
+        {((typeFilter || watchId) || (data && data.items.length === 0)) && (
+          <button
+            type="button"
+            className="buttonLink quiet"
+            onClick={() => {
+              setParams(new URLSearchParams());
+            }}
+          >
+            Clear filters
+          </button>
+        )}
       </section>
 
       {error
         ? (
           <section className="state">
             <h2>Could not load notifications.</h2>
-            <p>{error}</p>
+            <p role="alert">{error}</p>
             <button type="button" onClick={load}>Retry</button>
           </section>
         )
@@ -197,6 +302,18 @@ export function Inbox() {
               const listing = event.payload.listing;
               const isUpdated = event.eventType === "listing_updated";
               const changes = event.payload.changes ?? [];
+              const priceChange = changes.find(
+                (c) =>
+                  c.field === "price_display" || c.field === "priceDisplay",
+              );
+              const priceDelta = priceChange
+                ? parseFloat(
+                  String(priceChange.newValue ?? "").replace(/[^0-9.-]/g, ""),
+                ) -
+                  parseFloat(
+                    String(priceChange.oldValue ?? "").replace(/[^0-9.-]/g, ""),
+                  )
+                : 0;
 
               return (
                 <article
@@ -231,17 +348,41 @@ export function Inbox() {
                           <img
                             src={listing.imageUrl}
                             alt={listing.title}
-                            className="listingThumb"
-                            width="64"
-                            height="48"
+                            className="listingThumb listingThumb--large"
+                            width="96"
+                            height="72"
+                            loading="lazy"
                           />
                         </a>
                       )
-                      : <div className="listingThumbPlaceholder">No Photo</div>}
+                      : (
+                        <div className="listingThumbPlaceholder listingThumbPlaceholder--large">
+                          No Photo
+                        </div>
+                      )}
 
                     <div className="notificationBody">
                       <div className="notificationTitleRow">
                         <h2>{listing.title}</h2>
+                        <span className="tnum pricePill">
+                          {listing.price
+                            ? (
+                              <>
+                                {listing.price}
+                                {priceDelta &&
+                                  priceDelta < 0 && (
+                                  <span className="priceDelta">
+                                    -${Math.abs(priceDelta)}
+                                  </span>
+                                )}
+                              </>
+                            )
+                            : (
+                              "—"
+                            )}
+                        </span>
+                      </div>
+                      <div className="scannablePills">
                         {listing.color && (
                           <span
                             className="colorBadge"
@@ -257,18 +398,26 @@ export function Inbox() {
                             {listing.paintCode && ` (${listing.paintCode})`}
                           </span>
                         )}
+                        {listing.grade && (
+                          <span className="statusMeta statusMeta--outline">
+                            Grade {listing.grade}
+                          </span>
+                        )}
+                        {listing.damageCode && (
+                          <span className="statusMeta statusMeta--outline">
+                            Damage {listing.damageCode}
+                          </span>
+                        )}
+                        {listing.stockNumber && (
+                          <span className="statusMeta statusMeta--outline">
+                            Stock #{listing.stockNumber}
+                          </span>
+                        )}
                       </div>
-                      {(listing.description || listing.grade ||
-                        listing.stockNumber || listing.price ||
-                        listing.damageCode) && (
+                      {(listing.description || listing.price) && (
                         <p className="criteria">
                           {joined(
                             listing.price,
-                            listing.grade && `Grade ${listing.grade}`,
-                            listing.damageCode &&
-                              `Damage ${listing.damageCode}`,
-                            listing.stockNumber &&
-                              `Stock #${listing.stockNumber}`,
                             listing.description,
                           )}
                         </p>
@@ -346,15 +495,6 @@ export function Inbox() {
                           </a>
                         )
                         : null}
-                      {(listing.photoUrl || listing.quoteUrl) && (
-                        <span className="separator">·</span>
-                      )}
-                      <Link
-                        to={`/watches/${event.watchId}`}
-                        className="accentLink"
-                      >
-                        View saved search
-                      </Link>
                     </div>
 
                     {!event.readAt && (

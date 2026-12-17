@@ -16,6 +16,7 @@ import {
 import { WatchRunHistory } from "./components/watch-detail/WatchRunHistory.tsx";
 import { WatchSummary } from "./components/watch-detail/WatchSummary.tsx";
 import { RunStatusBadge } from "./components/RunStatusBadge.tsx";
+import { ConfirmDialog } from "./components/ConfirmDialog.tsx";
 import { useRunWatch } from "./hooks/useRunWatch.ts";
 
 import {
@@ -225,23 +226,28 @@ export function Listings({
   const renderSortHeader = (field: SortField, label: string) => {
     const isActive = sortField === field;
     return (
-      <th
-        className="sortableTh"
-        onClick={() => handleSort(field)}
-        title={`Click to sort by ${label} (${
-          isActive && sortDirection === "asc" ? "descending" : "ascending"
-        })`}
-      >
-        <span className="sortThContent">
-          <span>{label}</span>
-          {isActive
-            ? (
-              sortDirection === "asc"
-                ? <ArrowUp size={14} className="sortIconActive" />
-                : <ArrowDown size={14} className="sortIconActive" />
-            )
-            : <ArrowUpDown size={14} className="sortIconInactive" />}
-        </span>
+      <th className="sortableTh" scope="col">
+        <button
+          type="button"
+          onClick={() => handleSort(field)}
+          aria-sort={isActive
+            ? (sortDirection === "asc" ? "ascending" : "descending")
+            : "none"}
+          title={`Click to sort by ${label} (${
+            isActive && sortDirection === "asc" ? "descending" : "ascending"
+          })`}
+        >
+          <span className="sortThContent">
+            <span>{label}</span>
+            {isActive
+              ? (
+                sortDirection === "asc"
+                  ? <ArrowUp size={14} className="sortIconActive" />
+                  : <ArrowDown size={14} className="sortIconActive" />
+              )
+              : <ArrowUpDown size={14} className="sortIconInactive" />}
+          </span>
+        </button>
       </th>
     );
   };
@@ -546,6 +552,7 @@ export function WatchDetail() {
   const [listingsLimit, setListingsLimit] = useState<number>(500);
   const [runError, setRunError] = useState(false);
   const [message, setMessage] = useState<string>();
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
   const loadWatch = useCallback(async () => {
     if (!id) return;
@@ -629,10 +636,13 @@ export function WatchDetail() {
     }
   };
 
-  const remove = async () => {
-    if (
-      !item || !id || !confirm(`Delete “${item.name}”? This cannot be undone.`)
-    ) return;
+  const remove = () => {
+    if (!item || !id) return;
+    setDeleteConfirmOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!id) return;
     try {
       await deleteWatch(id);
       navigate("/watches");
@@ -642,6 +652,8 @@ export function WatchDetail() {
           ? error.message
           : "Could not delete saved search",
       );
+    } finally {
+      setDeleteConfirmOpen(false);
     }
   };
 
@@ -690,9 +702,9 @@ export function WatchDetail() {
         onDelete={remove}
       />
 
-      {message && <p className="notice">{message}</p>}
+      {message && <p className="notice" aria-live="polite">{message}</p>}
       {!item.enabled && (
-        <p className="notice">
+        <p className="notice" aria-live="polite">
           Automatic runs are disabled. You can still run this search manually.
         </p>
       )}
@@ -758,6 +770,18 @@ export function WatchDetail() {
         onRun={execute}
         retry={loadRuns}
       />
+
+      {item && deleteConfirmOpen && (
+        <ConfirmDialog
+          open
+          title={`Delete “${item.name}”?`}
+          description="This cannot be undone. The saved search and its run history will be removed."
+          confirmLabel="Delete"
+          cancelLabel="Cancel"
+          onConfirm={handleDeleteConfirm}
+          onCancel={() => setDeleteConfirmOpen(false)}
+        />
+      )}
     </main>
   );
 }

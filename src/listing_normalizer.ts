@@ -95,7 +95,14 @@ export function detailedMutableChanges(
   next: NormalizedListing,
 ): ListingFieldChange[] {
   const prev = previous as Record<string, unknown>;
-  const fields: { key: keyof NormalizedListing; rowKey: string }[] = [
+  // URL / CDN mirror rotations (imageUrl, photoUrl, quoteUrl) are excluded
+  // because they churn without representing a substantive listing change.
+  // URL / CDN mirror rotations (imageUrl, photoUrl, quoteUrl) are excluded
+  // because they churn without representing a substantive listing change.
+  const fields: Array<{
+    key: keyof NormalizedListing;
+    rowKey: string;
+  }> = [
     { key: "priceDisplay", rowKey: "price_display" },
     { key: "priceAmount", rowKey: "price_amount" },
     { key: "grade", rowKey: "grade" },
@@ -107,9 +114,6 @@ export function detailedMutableChanges(
     { key: "recyclerName", rowKey: "recycler_name" },
     { key: "recyclerLocation", rowKey: "recycler_location" },
     { key: "recyclerPhone", rowKey: "recycler_phone" },
-    { key: "imageUrl", rowKey: "image_url" },
-    { key: "photoUrl", rowKey: "photo_url" },
-    { key: "quoteUrl", rowKey: "quote_url" },
   ];
 
   const changes: ListingFieldChange[] = [];

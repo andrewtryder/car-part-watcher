@@ -70,9 +70,7 @@ export function GlobalRunHistory() {
         <div className="headerTitleGroup">
           <p className="eyebrow">OPERATIONS</p>
           <h1>Run History</h1>
-          <div className="status">
-            <span className="onlineDot" /> {timezone}
-          </div>
+          <p className="muted">{timezone}</p>
         </div>
       </header>
 
@@ -112,6 +110,17 @@ export function GlobalRunHistory() {
             <option value="scheduled">Scheduled</option>
           </select>
         </label>
+        {(watchId || status || runType) && (
+          <button
+            type="button"
+            className="buttonLink quiet"
+            onClick={() => {
+              setParams(new URLSearchParams());
+            }}
+          >
+            Clear filters
+          </button>
+        )}
       </section>
 
       {error
@@ -131,59 +140,91 @@ export function GlobalRunHistory() {
           </section>
         )
         : (
-          <div className="tableWrap section">
-            <table>
-              <thead>
-                <tr>
-                  <th>Started</th>
-                  <th>Saved Search</th>
-                  <th>Type</th>
-                  <th>Status</th>
-                  <th>Duration</th>
-                  <th>Results</th>
-                  <th>New</th>
-                  <th>Changed</th>
-                  <th>Pages</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((run) => (
-                  <tr key={run.id}>
-                    <td>{date(run.startedAt, timezone)}</td>
-                    <td>
-                      <Link
-                        to={`/watches/${run.watchId}`}
-                        className="accentLink"
-                      >
-                        {run.watchName}
-                      </Link>
-                    </td>
-                    <td>
-                      {run.runType === "scheduled" ? "Scheduled" : "Manual"}
-                    </td>
-                    <td>
-                      <RunStatusBadge status={run.status} />
-                      {run.status === "failed" &&
-                        (run.errorCode || run.errorMessage) && (
-                        <details>
-                          <summary>Error details</summary>
-                          <p>
-                            {[run.errorCode, run.errorMessage].filter(Boolean)
-                              .join(": ")}
-                          </p>
-                        </details>
-                      )}
-                    </td>
-                    <td>{duration(run)}</td>
-                    <td>{run.listingCount ?? "—"}</td>
-                    <td>{run.newListingCount ?? "—"}</td>
-                    <td>{run.changedCount ?? "—"}</td>
-                    <td>{run.pagesFetched ?? "—"}</td>
+          <>
+            <p className="muted resultCount">
+              Showing {filtered.length} run{filtered.length === 1 ? "" : "s"}
+            </p>
+            <div className="tableWrap section">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Started</th>
+                    <th>Saved Search</th>
+                    <th>Type</th>
+                    <th>Status</th>
+                    <th className="numeric">Duration</th>
+                    <th className="numeric">Results</th>
+                    <th className="numeric">New</th>
+                    <th className="numeric">Changed</th>
+                    <th className="numeric">Pages</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {filtered.map((run) => (
+                    <tr key={run.id}>
+                      <td>{date(run.startedAt, timezone)}</td>
+                      <td>
+                        <Link
+                          to={`/watches/${run.watchId}`}
+                          className="accentLink"
+                        >
+                          {run.watchName}
+                        </Link>
+                      </td>
+                      <td>
+                        {run.runType === "scheduled" ? "Scheduled" : "Manual"}
+                      </td>
+                      <td>
+                        <RunStatusBadge status={run.status} />
+                        {run.status === "failed" &&
+                          (run.errorCode || run.errorMessage) && (
+                          <details>
+                            <summary>Error details</summary>
+                            <p>
+                              {[run.errorCode, run.errorMessage].filter(Boolean)
+                                .join(": ")}
+                            </p>
+                          </details>
+                        )}
+                      </td>
+                      <td className="numeric tnum">{duration(run)}</td>
+                      <td className="numeric tnum">
+                        {run.listingCount ?? "—"}
+                      </td>
+                      <td
+                        className={`numeric tnum ${
+                          run.newListingCount && run.newListingCount > 0
+                            ? "newHighlight"
+                            : ""
+                        }`}
+                      >
+                        {run.newListingCount && run.newListingCount > 0
+                          ? (
+                            <Link
+                              to={`/new-parts?watchId=${run.watchId}`}
+                              className="newCountLink"
+                            >
+                              {run.newListingCount}
+                            </Link>
+                          )
+                          : <span className="dimZero">0</span>}
+                      </td>
+                      <td className="numeric tnum">
+                        {run.changedCount && run.changedCount > 0
+                          ? (
+                            run.changedCount
+                          )
+                          : <span className="dimZero">0</span>}
+                      </td>
+                      <td className="numeric tnum">
+                        {run.pagesFetched ?? "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
     </main>
   );

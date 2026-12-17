@@ -19,6 +19,7 @@ import { Inbox } from "./Inbox.tsx";
 import {
   BrowserRouter,
   Link,
+  NavLink,
   Route,
   Routes,
   useLocation,
@@ -26,6 +27,7 @@ import {
 import { WatchForm, WatchList } from "./Watches.tsx";
 import { WatchDetail } from "./WatchDetail.tsx";
 import { GlobalRunHistory } from "./RunHistory.tsx";
+import { SettingsPage } from "./Settings.tsx";
 
 import { formatDate, formatDuration } from "./utils/format.ts";
 import {
@@ -182,39 +184,41 @@ export function DashboardPage() {
         : (
           <>
             <div className="stats">
-              <Stat
-                label="Searches"
-                value={data.watches.length}
-                detail={`${data.summary.activeWatchCount} enabled`}
-              />
+              <Link className="statLink" to="/watches">
+                <Stat
+                  label="Searches"
+                  value={data.watches.length}
+                  detail={`${data.summary.activeWatchCount} enabled`}
+                />
+              </Link>
               <Link className="statLink" to="/new-parts">
                 <Stat
                   label="New Parts"
                   value={data.summary.newPartCount}
-                  detail="Unread events"
+                  detail="Unread listings"
                 />
               </Link>
-              <Stat
-                label="Runs today"
-                value={data.recentRuns.filter((run) => {
-                  if (!run.startedAt) return false;
-                  return new Date(run.startedAt).toDateString() ===
-                    new Date().toDateString();
-                }).length}
-                detail="Recent search runs"
-              />
-              <Stat
-                label="Failing searches"
-                value={data.summary.failingWatchCount ?? 0}
-                detail="Scheduled failures need attention"
-              />
-              <Stat
-                label="Catalog"
-                value={data.catalog ? "OK" : "—"}
-                detail={data.catalog
-                  ? `Refreshed ${time(data.catalog.fetchedAt, data.timezone)}`
-                  : "Not initialized"}
-              />
+              <Link className="statLink" to="/runs">
+                <Stat
+                  label="Runs today"
+                  value={data.recentRuns.filter((run) => {
+                    if (!run.startedAt) return false;
+                    return new Date(run.startedAt).toDateString() ===
+                      new Date().toDateString();
+                  }).length}
+                  detail="Recent search runs"
+                />
+              </Link>
+              <Link
+                className="statLink"
+                to="/runs?status=failed&type=scheduled"
+              >
+                <Stat
+                  label="Failing searches"
+                  value={data.summary.failingWatchCount ?? 0}
+                  detail="Scheduled failures need attention"
+                />
+              </Link>
             </div>
 
             {message && <p className="notice" aria-live="polite">{message}</p>}
@@ -359,6 +363,10 @@ export function DashboardPage() {
                             </Link>{" "}
                             {run.newListingCount
                               ? `found ${run.newListingCount} new listings`
+                              : run.changedCount && run.changedCount > 0
+                              ? `finished with ${run.changedCount} change${
+                                run.changedCount === 1 ? "" : "s"
+                              }`
                               : run.status === "failed"
                               ? "run failed"
                               : "finished with no changes"}
@@ -439,27 +447,42 @@ function ConsoleNav() {
         </div>
         <p className="sidebarLabel">OPS CONSOLE</p>
         <nav>
-          <Link className={active("/") ? "active" : ""} to="/">
+          <NavLink
+            className={({ isActive }) => (isActive ? "active" : "")}
+            to="/"
+            end
+          >
             <LayoutDashboard size={18} /> Dashboard
-          </Link>
-          <Link className={active("/watches") ? "active" : ""} to="/watches">
+          </NavLink>
+          <NavLink
+            className={({ isActive }) => (isActive ? "active" : "")}
+            to="/watches"
+          >
             <Search size={18} /> Saved searches
-          </Link>
-          <Link
-            className={active("/new-parts") ? "active" : ""}
+          </NavLink>
+          <NavLink
+            className={({ isActive }) => (isActive ? "active" : "")}
             to="/new-parts"
           >
             <Bell size={18} /> New parts <em>{unread ?? "0"}</em>
-          </Link>
-          <Link className={active("/runs") ? "active" : ""} to="/runs">
+          </NavLink>
+          <NavLink
+            className={({ isActive }) => (isActive ? "active" : "")}
+            to="/runs"
+          >
             <Clock3 size={18} /> Run history
-          </Link>
+          </NavLink>
         </nav>
       </div>
       <div className="sidebarFooter">
-        <button type="button" className="settingsRow" disabled>
+        <NavLink
+          className={({ isActive }) =>
+            `settingsRow${isActive ? " active" : ""}`}
+          to="/settings"
+          aria-current={active("/settings") ? "page" : undefined}
+        >
           <Settings size={16} /> Settings
-        </button>
+        </NavLink>
       </div>
     </aside>
   );
@@ -478,6 +501,7 @@ export function App() {
           <Route path="/watches/:id" element={<WatchDetail />} />
           <Route path="/watches/:id/edit" element={<WatchForm />} />
           <Route path="/runs" element={<GlobalRunHistory />} />
+          <Route path="/settings" element={<SettingsPage />} />
         </Routes>
       </div>
     </BrowserRouter>

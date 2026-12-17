@@ -141,9 +141,15 @@ export async function listInboxNotifications(
     await sql`select e.*, i.read_at, d.id as delivery_id, d.status, d.attempts, d.available_at, d.processed_at, d.last_error_code, d.last_error_message from notification_events e join notification_inbox_state i on i.event_id=e.id left join notification_deliveries d on d.event_id=e.id where (${unread}=false or i.read_at is null) and (${type}::text is null or e.event_type=${type}) and (${watchId}::uuid is null or e.watch_id=${watchId}::uuid) order by e.created_at desc limit ${limit}`;
   const countRows =
     await sql`select count(*)::int as count from notification_events e join notification_inbox_state i on i.event_id=e.id where i.read_at is null and (${type}::text is null or e.event_type=${type}) and (${watchId}::uuid is null or e.watch_id=${watchId}::uuid)`;
+  const newListingCountRows =
+    await sql`select count(*)::int as count from notification_events e join notification_inbox_state i on i.event_id=e.id where i.read_at is null and e.event_type='new_listing' and (${watchId}::uuid is null or e.watch_id=${watchId}::uuid)`;
+  const modifiedCountRows =
+    await sql`select count(*)::int as count from notification_events e join notification_inbox_state i on i.event_id=e.id where i.read_at is null and e.event_type='listing_updated' and (${watchId}::uuid is null or e.watch_id=${watchId}::uuid)`;
   return {
     items: rows.map((row) => map(row as Record<string, unknown>)),
     unreadCount: countRows[0]?.count as number ?? 0,
+    newListingUnreadCount: newListingCountRows[0]?.count as number ?? 0,
+    modifiedUnreadCount: modifiedCountRows[0]?.count as number ?? 0,
   };
 }
 export const markNotificationRead = (id: string) =>
