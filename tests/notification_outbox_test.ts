@@ -224,6 +224,7 @@ if (databaseUrl) {
       eventType: "new_listing" | "listing_updated",
       delivery?: "pending" | "delivered" | "failed",
       read = false,
+      changes?: Array<{ field: string; oldValue?: string; newValue?: string }>,
     ) => {
       const runId = crypto.randomUUID(),
         listingId = crypto.randomUUID(),
@@ -238,7 +239,7 @@ if (databaseUrl) {
         watchId,
         searchRunId: runId,
         listingId,
-        payload: { version: 1 },
+        payload: { version: 1, changes },
         createDelivery: Boolean(delivery),
       };
       if (eventType === "new_listing") await createNewListingEvent(sql, input);
@@ -268,14 +269,80 @@ if (databaseUrl) {
       await seed(watchC, "new_listing", undefined, true);
       await seed(watchC, "listing_updated", "failed", true);
 
+      const watchD = crypto.randomUUID();
+      watches.push(watchD);
+      await sql`insert into watches (id,name,year,make_model,part,sort) values (${watchD},${`Inbox ${watchD}`},'2015','Honda Accord','Alternator','price')`;
+      const watchDNew = await seed(watchD, "new_listing");
+      const watchDPriceDrop = await seed(
+        watchD,
+        "listing_updated",
+        undefined,
+        false,
+        [{ field: "priceDisplay", oldValue: "$150", newValue: "$120" }],
+      );
+      const watchDPriceIncrease = await seed(
+        watchD,
+        "listing_updated",
+        undefined,
+        false,
+        [{ field: "priceDisplay", oldValue: "$80", newValue: "$95" }],
+      );
+
       const page = await listInboxNotifications({
         watchId: watchA,
         unread: true,
         limit: 20,
       });
       assertEquals(page.items.length, 20);
+      assertEquals(page.totalCount, 55);
       assertEquals(page.unreadCount, 55);
       assertEquals(page.items.every((event) => !event.deliveryId), true);
+
+      const nextPage = await listInboxNotifications({
+        watchId: watchA,
+        unread: true,
+        limit: 20,
+        offset: 20,
+      });
+      assertEquals(nextPage.items.length, 20);
+      assertEquals(
+        nextPage.items.some((event) =>
+          page.items.some((first) => first.id === event.id)
+        ),
+        false,
+      );
+
+      const priceDrops = await listInboxNotifications({
+        watchId: watchD,
+        eventType: "price_drop",
+        unread: true,
+      });
+      assertEquals(priceDrops.items.map((event) => event.id), [
+        watchDPriceDrop,
+      ]);
+      assertEquals(priceDrops.unreadCount, 1);
+      assertEquals(priceDrops.totalCount, 1);
+
+      await markAllNotificationsRead(watchD, "listing_updated");
+      assertEquals(
+        (await listInboxNotifications({ watchId: watchD })).items.map((event) =>
+          event.id
+        ),
+        [watchDNew],
+      );
+      assertEquals(
+        (await listInboxNotifications({ watchId: watchD, unread: false }))
+          .items.length,
+        3,
+      );
+      assertEquals(
+        (await listInboxNotifications({
+          watchId: watchD,
+          eventType: "listing_updated",
+          unread: false,
+        })).items.map((event) => event.id).sort(),
+        [watchDPriceDrop, watchDPriceIncrease].sort(),
+      );
 
       const watchBItems = await listInboxNotifications({
         watchId: watchB,
