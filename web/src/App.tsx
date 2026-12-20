@@ -11,7 +11,6 @@ import {
   type Dashboard,
   dashboard,
   notifications,
-  refreshCatalog,
   refreshUnreadCount,
 } from "./api.ts";
 import { useRunWatch } from "./hooks/useRunWatch.ts";
@@ -19,6 +18,7 @@ import { Inbox } from "./Inbox.tsx";
 import {
   BrowserRouter,
   Link,
+  NavLink,
   Route,
   Routes,
   useLocation,
@@ -26,6 +26,7 @@ import {
 import { WatchForm, WatchList } from "./Watches.tsx";
 import { WatchDetail } from "./WatchDetail.tsx";
 import { GlobalRunHistory } from "./RunHistory.tsx";
+import { SettingsPage } from "./Settings.tsx";
 
 import { formatDate, formatDuration } from "./utils/format.ts";
 import {
@@ -46,15 +47,6 @@ const time = (value: string | undefined, zone: string) =>
 const duration = (run: { startedAt?: string; completedAt?: string }) =>
   formatDuration(run);
 
-function Badge(
-  { children, tone = "slate" }: {
-    children: React.ReactNode;
-    tone?: "slate" | "green" | "amber" | "red" | "blue";
-  },
-) {
-  return <span className={`badge ${tone}`}>{children}</span>;
-}
-
 function Stat(
   { label, value, detail }: {
     label: string;
@@ -65,7 +57,7 @@ function Stat(
   return (
     <section className="stat">
       <p className="eyebrow">{label}</p>
-      <strong>{value}</strong>
+      <strong className="tnum">{value}</strong>
       {detail ? <small>{detail}</small> : null}
     </section>
   );
@@ -76,7 +68,6 @@ export function DashboardPage() {
   const [error, setError] = useState<string>();
   const [runningAll, setRunningAll] = useState(false);
   const [message, setMessage] = useState<string>();
-  const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     setError(undefined);
@@ -138,18 +129,6 @@ export function DashboardPage() {
     }
   };
 
-  const refresh = async () => {
-    setRefreshing(true);
-    try {
-      await refreshCatalog();
-      await load();
-    } catch (e) {
-      setMessage(e instanceof Error ? e.message : "Catalog refresh failed");
-    } finally {
-      setRefreshing(false);
-    }
-  };
-
   return (
     <main>
       <header>
@@ -182,39 +161,43 @@ export function DashboardPage() {
         : (
           <>
             <div className="stats">
-              <Stat
-                label="Searches"
-                value={data.watches.length}
-                detail={`${data.summary.activeWatchCount} enabled`}
-              />
+              <Link className="statLink" to="/watches">
+                <Stat
+                  label="Searches"
+                  value={data.watches.length}
+                  detail={`${data.summary.activeWatchCount} enabled`}
+                />
+              </Link>
               <Link className="statLink" to="/new-parts">
                 <Stat
                   label="New Parts"
                   value={data.summary.newPartCount}
-                  detail="Unread events"
+                  detail={data.summary.modifiedUnreadCount > 0
+                    ? `${data.summary.modifiedUnreadCount.toLocaleString()} updates unread`
+                    : "Unread new listings"}
                 />
               </Link>
-              <Stat
-                label="Runs today"
-                value={data.recentRuns.filter((run) => {
-                  if (!run.startedAt) return false;
-                  return new Date(run.startedAt).toDateString() ===
-                    new Date().toDateString();
-                }).length}
-                detail="Recent search runs"
-              />
-              <Stat
-                label="Failing searches"
-                value={data.summary.failingWatchCount ?? 0}
-                detail="Scheduled failures need attention"
-              />
-              <Stat
-                label="Catalog"
-                value={data.catalog ? "OK" : "—"}
-                detail={data.catalog
-                  ? `Refreshed ${time(data.catalog.fetchedAt, data.timezone)}`
-                  : "Not initialized"}
-              />
+              <Link className="statLink" to="/runs">
+                <Stat
+                  label="Runs today"
+                  value={data.recentRuns.filter((run) => {
+                    if (!run.startedAt) return false;
+                    return new Date(run.startedAt).toDateString() ===
+                      new Date().toDateString();
+                  }).length}
+                  detail="Recent search runs"
+                />
+              </Link>
+              <Link
+                className="statLink"
+                to="/runs?status=failed&type=scheduled"
+              >
+                <Stat
+                  label="Failing searches"
+                  value={data.summary.failingWatchCount ?? 0}
+                  detail="Scheduled failures need attention"
+                />
+              </Link>
             </div>
 
             {message && <p className="notice" aria-live="polite">{message}</p>}
@@ -235,7 +218,7 @@ export function DashboardPage() {
                     <article className="listRow" key={watch.id}>
                       <div>
                         <Link
-                          className="accentLink"
+                          className="cardTitleLink"
                           to={`/watches/${watch.id}`}
                         >
                           {watch.name}
@@ -274,7 +257,14 @@ export function DashboardPage() {
                     {data.watches.map((watch) => (
                       <article className="listRow" key={watch.id}>
                         <div>
-                          <h3>{watch.name}</h3>
+                          <h3>
+                            <Link
+                              className="cardTitleLink"
+                              to={`/watches/${watch.id}`}
+                            >
+                              {watch.name}
+                            </Link>
+                          </h3>
                           <p className="muted">
                             {watch.criteria.year} {watch.criteria.makeModel} ·
                             {" "}
@@ -285,22 +275,20 @@ export function DashboardPage() {
                           </p>
                           <div className="inlineStatus">
                             <WatchHealthBadge health={watch.health} />
-                            <Badge tone={watch.enabled ? "green" : "slate"}>
+                            <span className="statusMeta statusMeta--outline">
                               {watch.enabled ? "Enabled" : "Disabled"}
-                            </Badge>
-                            {watch.schedule.enabled
-                              ? (
-                                <Badge tone="blue">
-                                  {frequency(watch.schedule.frequency)}
-                                </Badge>
-                              )
-                              : <Badge tone="slate">Not scheduled</Badge>}
+                            </span>
+                            <span className="statusMeta">
+                              {watch.schedule.enabled
+                                ? frequency(watch.schedule.frequency)
+                                : "Not scheduled"}
+                            </span>
                           </div>
                         </div>
                         <div className="listMeta">
                           {(watch.lastRun?.newListingCount ?? 0) > 0
                             ? (
-                              <span className="listStatus listStatusNew">
+                              <span className="listStatus listStatusNew tnum">
                                 {watch.lastRun?.newListingCount} new
                               </span>
                             )
@@ -335,14 +323,6 @@ export function DashboardPage() {
             <section className="section">
               <div className="sectionHead">
                 <h2>Recent activity</h2>
-                <button
-                  type="button"
-                  className="linkButton"
-                  disabled={refreshing}
-                  onClick={refresh}
-                >
-                  {refreshing ? "Refreshing catalog…" : "Refresh catalog"}
-                </button>
               </div>
               {data.recentRuns.length
                 ? (
@@ -359,6 +339,10 @@ export function DashboardPage() {
                             </Link>{" "}
                             {run.newListingCount
                               ? `found ${run.newListingCount} new listings`
+                              : run.changedCount && run.changedCount > 0
+                              ? `finished with ${run.changedCount} change${
+                                run.changedCount === 1 ? "" : "s"
+                              }`
                               : run.status === "failed"
                               ? "run failed"
                               : "finished with no changes"}
@@ -401,12 +385,12 @@ export function DashboardPage() {
 
 function ConsoleNav() {
   const location = useLocation();
-  const [unread, setUnread] = useState<number>();
+  const [newUnread, setNewUnread] = useState<number>();
 
   const loadUnread = useCallback(() => {
-    notifications().then((value) => setUnread(value.unreadCount)).catch(() =>
-      undefined
-    );
+    notifications({ limit: 1 }).then((value) =>
+      setNewUnread(value.newListingUnreadCount)
+    ).catch(() => undefined);
   }, []);
 
   useEffect(() => {
@@ -439,27 +423,43 @@ function ConsoleNav() {
         </div>
         <p className="sidebarLabel">OPS CONSOLE</p>
         <nav>
-          <Link className={active("/") ? "active" : ""} to="/">
+          <NavLink
+            className={({ isActive }) => (isActive ? "active" : "")}
+            to="/"
+            end
+          >
             <LayoutDashboard size={18} /> Dashboard
-          </Link>
-          <Link className={active("/watches") ? "active" : ""} to="/watches">
+          </NavLink>
+          <NavLink
+            className={({ isActive }) => (isActive ? "active" : "")}
+            to="/watches"
+          >
             <Search size={18} /> Saved searches
-          </Link>
-          <Link
-            className={active("/new-parts") ? "active" : ""}
+          </NavLink>
+          <NavLink
+            className={({ isActive }) => (isActive ? "active" : "")}
             to="/new-parts"
           >
-            <Bell size={18} /> New parts <em>{unread ?? "0"}</em>
-          </Link>
-          <Link className={active("/runs") ? "active" : ""} to="/runs">
+            <Bell size={18} /> New parts{" "}
+            <em className="tnum">{newUnread ?? "0"}</em>
+          </NavLink>
+          <NavLink
+            className={({ isActive }) => (isActive ? "active" : "")}
+            to="/runs"
+          >
             <Clock3 size={18} /> Run history
-          </Link>
+          </NavLink>
         </nav>
       </div>
       <div className="sidebarFooter">
-        <button type="button" className="settingsRow" disabled>
+        <NavLink
+          className={({ isActive }) =>
+            `settingsRow${isActive ? " active" : ""}`}
+          to="/settings"
+          aria-current={active("/settings") ? "page" : undefined}
+        >
           <Settings size={16} /> Settings
-        </button>
+        </NavLink>
       </div>
     </aside>
   );
@@ -478,6 +478,7 @@ export function App() {
           <Route path="/watches/:id" element={<WatchDetail />} />
           <Route path="/watches/:id/edit" element={<WatchForm />} />
           <Route path="/runs" element={<GlobalRunHistory />} />
+          <Route path="/settings" element={<SettingsPage />} />
         </Routes>
       </div>
     </BrowserRouter>

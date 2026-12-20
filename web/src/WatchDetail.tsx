@@ -16,12 +16,14 @@ import {
 import { WatchRunHistory } from "./components/watch-detail/WatchRunHistory.tsx";
 import { WatchSummary } from "./components/watch-detail/WatchSummary.tsx";
 import { RunStatusBadge } from "./components/RunStatusBadge.tsx";
+import { ConfirmDialog } from "./components/ConfirmDialog.tsx";
 import { useRunWatch } from "./hooks/useRunWatch.ts";
 
 import {
   formatDate as formatWithDate,
   formatDuration,
   formatFieldLabel,
+  normalizeDisplayChanges,
 } from "./utils/format.ts";
 
 const draftFor = (value: Watch): WatchDraft => {
@@ -90,6 +92,20 @@ export function Listings({
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [filterMode, setFilterMode] = useState<"all" | "modified">("all");
   const [colorFilter, setColorFilter] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [maxPrice, setMaxPrice] = useState("");
+  const [hasPhotoOnly, setHasPhotoOnly] = useState(false);
+  const [copiedStock, setCopiedStock] = useState<string>();
+
+  const copyStockNumber = (stockNumber: string) => {
+    navigator.clipboard?.writeText(stockNumber).catch(() => undefined);
+    setCopiedStock(stockNumber);
+    setTimeout(() => {
+      setCopiedStock((current) =>
+        current === stockNumber ? undefined : current
+      );
+    }, 1500);
+  };
 
   const availableColors = useMemo(() => {
     if (!items) return [];
@@ -131,6 +147,30 @@ export function Listings({
       list = list.filter((item) =>
         colorFilter === "unknown" ? !item.color : item.color === colorFilter
       );
+    }
+    const query = searchQuery.trim().toLowerCase();
+    if (query) {
+      list = list.filter((item) => {
+        const haystack = [
+          item.recyclerName,
+          item.recyclerLocation,
+          item.description,
+          item.stockNumber,
+          item.makeModel,
+          item.part,
+        ].filter(Boolean).join(" ").toLowerCase();
+        return haystack.includes(query);
+      });
+    }
+    const maxPriceValue = maxPrice.trim() ? Number(maxPrice) : Number.NaN;
+    if (Number.isFinite(maxPriceValue) && maxPriceValue >= 0) {
+      list = list.filter((item) => {
+        const price = item.priceAmount ?? parsePrice(item.priceDisplay);
+        return Number.isFinite(price) && price <= maxPriceValue;
+      });
+    }
+    if (hasPhotoOnly) {
+      list = list.filter((item) => Boolean(item.imageUrl || item.photoUrl));
     }
     list.sort((a, b) => {
       let comparison = 0;
@@ -220,28 +260,45 @@ export function Listings({
       return sortDirection === "asc" ? comparison : -comparison;
     });
     return list;
-  }, [items, filterMode, colorFilter, sortField, sortDirection]);
+  }, [
+    items,
+    filterMode,
+    colorFilter,
+    searchQuery,
+    maxPrice,
+    hasPhotoOnly,
+    sortField,
+    sortDirection,
+  ]);
 
   const renderSortHeader = (field: SortField, label: string) => {
     const isActive = sortField === field;
     return (
       <th
         className="sortableTh"
-        onClick={() => handleSort(field)}
-        title={`Click to sort by ${label} (${
-          isActive && sortDirection === "asc" ? "descending" : "ascending"
-        })`}
+        scope="col"
+        aria-sort={isActive
+          ? (sortDirection === "asc" ? "ascending" : "descending")
+          : "none"}
       >
-        <span className="sortThContent">
-          <span>{label}</span>
-          {isActive
-            ? (
-              sortDirection === "asc"
-                ? <ArrowUp size={14} className="sortIconActive" />
-                : <ArrowDown size={14} className="sortIconActive" />
-            )
-            : <ArrowUpDown size={14} className="sortIconInactive" />}
-        </span>
+        <button
+          type="button"
+          onClick={() => handleSort(field)}
+          title={`Click to sort by ${label} (${
+            isActive && sortDirection === "asc" ? "descending" : "ascending"
+          })`}
+        >
+          <span className="sortThContent">
+            <span>{label}</span>
+            {isActive
+              ? (
+                sortDirection === "asc"
+                  ? <ArrowUp size={14} className="sortIconActive" />
+                  : <ArrowDown size={14} className="sortIconActive" />
+              )
+              : <ArrowUpDown size={14} className="sortIconInactive" />}
+          </span>
+        </button>
       </th>
     );
   };
@@ -254,6 +311,35 @@ export function Listings({
           <h2>Recently Seen Parts</h2>
         </div>
         <div className="tableControls">
+          <label>
+            Search
+            <input
+              type="search"
+              placeholder="Recycler, desc, stock #"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </label>
+          <label>
+            Max price
+            <input
+              type="number"
+              min="0"
+              step="1"
+              placeholder="Any"
+              value={maxPrice}
+              onChange={(e) => setMaxPrice(e.target.value)}
+              className="priceFilterInput"
+            />
+          </label>
+          <label className="checkboxFilter">
+            <input
+              type="checkbox"
+              checked={hasPhotoOnly}
+              onChange={(e) => setHasPhotoOnly(e.target.checked)}
+            />
+            Has photo
+          </label>
           <label>
             Filter
             <select
@@ -282,7 +368,7 @@ export function Listings({
               </select>
             </label>
           )}
-          <label>
+          <label className="mobileOnlySort">
             Sort
             <select
               value={`${sortField}-${sortDirection}`}
@@ -326,7 +412,7 @@ export function Listings({
               <option value={1000}>1000 (All)</option>
             </select>
           </label>
-          <span className="muted">
+          <span className="muted tnum">
             Showing {sortedItems.length}{" "}
             {sortedItems.length === 1 ? "part" : "parts"}
           </span>
@@ -366,12 +452,14 @@ export function Listings({
               </thead>
               <tbody>
                 {sortedItems.map((item) => {
-                  const priceChange = item.changes?.find((c) =>
+                  const { visibleChanges, hasUrlUpdate } =
+                    normalizeDisplayChanges(item.changes ?? []);
+                  const priceChange = visibleChanges.find((c) =>
                     c.field === "price_display" || c.field === "priceDisplay"
                   );
-                  const nonPriceChanges = item.changes?.filter((c) =>
+                  const nonPriceChanges = visibleChanges.filter((c) =>
                     c.field !== "price_display" && c.field !== "priceDisplay"
-                  ) ?? [];
+                  );
 
                   return (
                     <tr key={item.id}>
@@ -408,7 +496,7 @@ export function Listings({
                         </strong>
                         {item.isModified && (
                           <div style={{ marginTop: "4px" }}>
-                            <span className="badge amber">
+                            <span className="statusPill statusPill--modified">
                               MODIFIED
                             </span>
                           </div>
@@ -443,15 +531,27 @@ export function Listings({
                           : <span className="muted">—</span>}
                       </td>
                       <td>
-                        {[
-                          item.description,
-                          item.damageCode && `Damage: ${item.damageCode}`,
-                          item.grade && `Grade: ${item.grade}`,
-                          item.stockNumber && `Stock #${item.stockNumber}`,
-                        ].filter(Boolean).map((text) => (
-                          <div key={text}>{text}</div>
-                        ))}
-                        {nonPriceChanges.length > 0 && (
+                        {item.description && <div>{item.description}</div>}
+                        {item.damageCode && (
+                          <div>Damage: {item.damageCode}</div>
+                        )}
+                        {item.grade && <div>Grade: {item.grade}</div>}
+                        {item.stockNumber && (
+                          <div>
+                            <button
+                              type="button"
+                              className="stockCopyButton"
+                              onClick={() => copyStockNumber(item.stockNumber!)}
+                              title="Click to copy stock number"
+                            >
+                              Stock #{item.stockNumber}
+                              {copiedStock === item.stockNumber
+                                ? " (Copied)"
+                                : ""}
+                            </button>
+                          </div>
+                        )}
+                        {(nonPriceChanges.length > 0 || hasUrlUpdate) && (
                           <div className="changeTagsGroup">
                             {nonPriceChanges.map((ch, idx) => (
                               <span
@@ -464,10 +564,15 @@ export function Listings({
                                 {ch.newValue ?? "none"}
                               </span>
                             ))}
+                            {hasUrlUpdate && (
+                              <span className="statusMeta">
+                                Photo/quote link updated
+                              </span>
+                            )}
                           </div>
                         )}
                       </td>
-                      <td>
+                      <td className="tnum">
                         {priceChange
                           ? (
                             <div className="changeDiffText">
@@ -546,6 +651,7 @@ export function WatchDetail() {
   const [listingsLimit, setListingsLimit] = useState<number>(500);
   const [runError, setRunError] = useState(false);
   const [message, setMessage] = useState<string>();
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
   const loadWatch = useCallback(async () => {
     if (!id) return;
@@ -629,10 +735,13 @@ export function WatchDetail() {
     }
   };
 
-  const remove = async () => {
-    if (
-      !item || !id || !confirm(`Delete “${item.name}”? This cannot be undone.`)
-    ) return;
+  const remove = () => {
+    if (!item || !id) return;
+    setDeleteConfirmOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!id) return;
     try {
       await deleteWatch(id);
       navigate("/watches");
@@ -642,6 +751,8 @@ export function WatchDetail() {
           ? error.message
           : "Could not delete saved search",
       );
+    } finally {
+      setDeleteConfirmOpen(false);
     }
   };
 
@@ -690,15 +801,15 @@ export function WatchDetail() {
         onDelete={remove}
       />
 
-      {message && <p className="notice">{message}</p>}
+      {message && <p className="notice" aria-live="polite">{message}</p>}
       {!item.enabled && (
-        <p className="notice">
+        <p className="notice" aria-live="polite">
           Automatic runs are disabled. You can still run this search manually.
         </p>
       )}
 
       <section className="stats detailStats">
-        <article className="stat">
+        <article className="stat stat--small">
           <p className="eyebrow">Last Run</p>
           <strong>
             {latest ? formatDate(latest.startedAt, timezone) : "Not run yet"}
@@ -709,7 +820,7 @@ export function WatchDetail() {
             </div>
           )}
         </article>
-        <article className="stat">
+        <article className="stat stat--small">
           <p className="eyebrow">Last Successful</p>
           <strong>
             {lastSuccessful
@@ -724,17 +835,17 @@ export function WatchDetail() {
         </article>
         <article className="stat">
           <p className="eyebrow">Recently Seen Count</p>
-          <strong>{listings?.length ?? "0"}</strong>
+          <strong className="tnum">{listings?.length ?? "0"}</strong>
           <small className="muted">Bounded recent list</small>
         </article>
         <article className="stat">
           <p className="eyebrow">New on Last Run</p>
-          <strong>{latest?.newListingCount ?? "—"}</strong>
+          <strong className="tnum">{latest?.newListingCount ?? "—"}</strong>
           <small className="muted">Fresh discoveries</small>
         </article>
         <article className="stat">
           <p className="eyebrow">Changed on Last Run</p>
-          <strong>{latest?.changedCount ?? "—"}</strong>
+          <strong className="tnum">{latest?.changedCount ?? "—"}</strong>
           <small className="muted">Price/status changes</small>
         </article>
       </section>
@@ -758,6 +869,18 @@ export function WatchDetail() {
         onRun={execute}
         retry={loadRuns}
       />
+
+      {item && deleteConfirmOpen && (
+        <ConfirmDialog
+          open
+          title={`Delete “${item.name}”?`}
+          description="This cannot be undone. The saved search and its run history will be removed."
+          confirmLabel="Delete"
+          cancelLabel="Cancel"
+          onConfirm={handleDeleteConfirm}
+          onCancel={() => setDeleteConfirmOpen(false)}
+        />
+      )}
     </main>
   );
 }
