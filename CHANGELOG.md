@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.5.0](https://github.com/andrewtryder/car-part-watcher/compare/v0.4.0...v0.5.0) (2026-12-20)
+
+
+### Features
+
+* **console:** ops console design system, a11y, and triage ergonomics ([354910d](https://github.com/andrewtryder/car-part-watcher/commit/354910d3e9bd3c27e5c72515ccb43aa7e5bb65d9))
+* **inbox:** price-drop filtering, pagination, and triage ergonomics ([c768972](https://github.com/andrewtryder/car-part-watcher/commit/c7689725441aed184a867f2ac907c533aba53d78))
+
+
+### Bug Fixes
+
+* **console:** repair 354910d regressions and wire Phase 1-2 items ([c642a45](https://github.com/andrewtryder/car-part-watcher/commit/c642a45b42894193e2e2756d36af2d02d546c6cd))
+* **notifications:** decode legacy string payloads for price drops and stabilize pagination ([fa1eb9f](https://github.com/andrewtryder/car-part-watcher/commit/fa1eb9f6da5a70b689352fc0c2e89e6e0ae40efc))
+
 ## [0.4.0](https://github.com/andrewtryder/car-part-watcher/compare/v0.3.0...v0.4.0) (2026-10-18)
 
 ### Features
