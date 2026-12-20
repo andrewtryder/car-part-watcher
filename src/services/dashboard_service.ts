@@ -19,7 +19,7 @@ export async function getDashboard(): Promise<DashboardDto> {
     .all([
       sql`with latest_runs as (select distinct on (watch_id) * from search_runs order by watch_id, started_at desc) select w.*, r.id as run_id, r.status as run_status, r.run_type, r.started_at, r.completed_at, r.listing_count, r.new_listing_count, r.changed_count, r.pages_fetched, r.error_code, r.error_message from watches w left join latest_runs r on r.watch_id=w.id order by w.created_at desc`,
       sql`select r.id, r.watch_id, w.name as watch_name, r.status, r.run_type, r.started_at, r.completed_at, r.listing_count, r.new_listing_count, r.changed_count, r.pages_fetched, r.error_code, r.error_message from search_runs r join watches w on w.id=r.watch_id order by r.started_at desc limit 20`,
-      sql`select count(*) filter (where enabled)::int as active_watch_count, count(*) filter (where not enabled)::int as disabled_watch_count, (select count(*)::int from notification_events e join notification_inbox_state i on i.event_id=e.id where e.event_type='new_listing' and i.read_at is null) as new_part_count, (select count(*)::int from notification_deliveries where status='pending') as pending_notification_count, (select count(*)::int from notification_deliveries where status='failed') as failed_notification_count, (select max(started_at) from search_runs) as last_run_at, (select status from search_runs order by started_at desc limit 1) as last_run_status from watches`,
+      sql`select count(*) filter (where enabled)::int as active_watch_count, count(*) filter (where not enabled)::int as disabled_watch_count, (select count(*)::int from notification_events e join notification_inbox_state i on i.event_id=e.id where e.event_type='new_listing' and i.read_at is null) as new_part_count, (select count(*)::int from notification_events e join notification_inbox_state i on i.event_id=e.id where e.event_type='listing_updated' and i.read_at is null) as modified_unread_count, (select count(*)::int from notification_deliveries where status='pending') as pending_notification_count, (select count(*)::int from notification_deliveries where status='failed') as failed_notification_count, (select max(started_at) from search_runs) as last_run_at, (select status from search_runs order by started_at desc limit 1) as last_run_status from watches`,
       getCatalog(),
       listWatchHealth(),
     ]);
@@ -79,6 +79,7 @@ export async function getDashboard(): Promise<DashboardDto> {
       activeWatchCount: summary.active_watch_count ?? 0,
       disabledWatchCount: summary.disabled_watch_count ?? 0,
       newPartCount: summary.new_part_count ?? 0,
+      modifiedUnreadCount: summary.modified_unread_count ?? 0,
       pendingNotificationCount: summary.pending_notification_count ?? 0,
       failedNotificationCount: summary.failed_notification_count ?? 0,
       failingWatchCount:

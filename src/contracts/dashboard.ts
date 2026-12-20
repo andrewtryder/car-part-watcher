@@ -7,6 +7,7 @@ export interface DashboardDto {
     activeWatchCount: number;
     disabledWatchCount: number;
     newPartCount: number;
+    modifiedUnreadCount: number;
     pendingNotificationCount: number;
     failedNotificationCount: number;
     failingWatchCount: number;

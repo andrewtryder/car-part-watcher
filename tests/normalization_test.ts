@@ -42,7 +42,6 @@ Deno.test("normalization retains identity through mutable changes and reports th
   const detailed = detailedMutableChanges(first!, revised!);
   assertEquals(detailed, [
     { field: "priceDisplay", oldValue: "$100", newValue: "$90" },
-    { field: "priceAmount", oldValue: "100", newValue: "90" },
     { field: "grade", oldValue: "A", newValue: "B" },
     { field: "description", oldValue: "Original", newValue: "Revised" },
   ]);
@@ -67,6 +66,14 @@ Deno.test("detailedMutableChanges handles db row snake_case comparisons", async 
   const detailed = detailedMutableChanges(dbRow, nextListing);
   assertEquals(detailed, [
     { field: "priceDisplay", oldValue: "$100", newValue: "$85" },
+    { field: "damageCode", oldValue: undefined, newValue: "000" },
+  ]);
+
+  const numericOnly = detailedMutableChanges(
+    { ...dbRow, price_display: "$85", price_amount: 100 },
+    nextListing,
+  );
+  assertEquals(numericOnly, [
     { field: "priceAmount", oldValue: "100", newValue: "85" },
     { field: "damageCode", oldValue: undefined, newValue: "000" },
   ]);

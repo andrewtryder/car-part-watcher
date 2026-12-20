@@ -1,3 +1,5 @@
+import type { ListingChangeDto } from "../../../src/contracts/common.ts";
+
 export function formatDate(
   value: string | undefined,
   timezone?: string,
@@ -34,6 +36,8 @@ export function formatFieldLabel(field: string): string {
   switch (field) {
     case "price_display":
     case "priceDisplay":
+    case "price_amount":
+    case "priceAmount":
       return "Price";
     case "grade":
       return "Grade";
@@ -71,4 +75,38 @@ export function formatFieldLabel(field: string): string {
     default:
       return field;
   }
+}
+
+const URL_DIFF_FIELDS = new Set([
+  "imageUrl",
+  "image_url",
+  "photoUrl",
+  "photo_url",
+  "quoteUrl",
+  "quote_url",
+]);
+
+/** Filters redundant priceAmount entries and collapses historical URL diffs. */
+export function normalizeDisplayChanges(
+  changes: ListingChangeDto[],
+): { visibleChanges: ListingChangeDto[]; hasUrlUpdate: boolean } {
+  const hasPriceDisplay = changes.some(
+    (ch) => ch.field === "priceDisplay" || ch.field === "price_display",
+  );
+  let hasUrlUpdate = false;
+  const visibleChanges: ListingChangeDto[] = [];
+  for (const ch of changes) {
+    if (URL_DIFF_FIELDS.has(ch.field)) {
+      hasUrlUpdate = true;
+      continue;
+    }
+    if (
+      hasPriceDisplay &&
+      (ch.field === "priceAmount" || ch.field === "price_amount")
+    ) {
+      continue;
+    }
+    visibleChanges.push(ch);
+  }
+  return { visibleChanges, hasUrlUpdate };
 }

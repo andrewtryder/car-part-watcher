@@ -19,6 +19,7 @@ import {
   failureMessage,
   WatchHealthBadge,
 } from "./components/WatchHealthBadge.tsx";
+import { ConfirmDialog } from "./components/ConfirmDialog.tsx";
 
 const frequencies: Record<number, string> = {
   0: "Not scheduled",
@@ -56,20 +57,42 @@ function fromWatch(value: Watch): WatchDraft {
   return { ...draft, refinementLabel: value.refinement?.label };
 }
 
+interface WatchRunSummary {
+  startedAt?: string;
+  listingCount?: number;
+  newListingCount?: number;
+}
+
 export function WatchList() {
+  const navigate = useNavigate();
   const [items, setItems] = useState<Watch[]>();
-  const [lastRuns, setLastRuns] = useState<Record<string, string>>({});
+  const [runSummaries, setRunSummaries] = useState<
+    Record<string, WatchRunSummary>
+  >({});
   const [message, setMessage] = useState<string>();
+  const [deleteConfirm, setDeleteConfirm] = useState<
+    {
+      id: string;
+      name: string;
+    } | null
+  >(null);
 
   const load = useCallback(async () => {
     try {
       const [loaded, board] = await Promise.all([watches(), dashboard()]);
       setItems(loaded);
-      setLastRuns(Object.fromEntries(
-        board.watches.flatMap((item) =>
-          item.lastRun?.startedAt ? [[item.id, item.lastRun.startedAt]] : []
+      setRunSummaries(
+        Object.fromEntries(
+          board.watches.map((item) => [
+            item.id,
+            {
+              startedAt: item.lastRun?.startedAt,
+              listingCount: item.lastRun?.listingCount,
+              newListingCount: item.lastRun?.newListingCount,
+            },
+          ]),
         ),
-      ));
+      );
     } catch (error) {
       setMessage(
         error instanceof Error
@@ -81,7 +104,7 @@ export function WatchList() {
 
   useEffect(() => {
     load();
-  }, []);
+  }, [load]);
 
   const update = async (item: Watch, changes: Partial<WatchDraft>) => {
     try {
@@ -94,10 +117,14 @@ export function WatchList() {
     }
   };
 
-  const remove = async (item: Watch) => {
-    if (!confirm(`Delete “${item.name}”? This cannot be undone.`)) return;
+  const remove = (item: Watch) => {
+    setDeleteConfirm({ id: item.id, name: item.name });
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!deleteConfirm) return;
     try {
-      await deleteWatch(item.id);
+      await deleteWatch(deleteConfirm.id);
       await load();
     } catch (error) {
       setMessage(
@@ -105,6 +132,8 @@ export function WatchList() {
           ? error.message
           : "Could not delete saved search",
       );
+    } finally {
+      setDeleteConfirm(null);
     }
   };
 
@@ -164,109 +193,148 @@ export function WatchList() {
         )
         : (
           <section className="watchGrid">
-            {items.map((item) => (
-              <article className="watch" key={item.id}>
-                <div className="watchTop">
-                  <div>
-                    <h3>{item.name}</h3>
-                    <p>
-                      {[item.year, item.makeModel, item.part].filter(Boolean)
-                        .join(" · ")}
-                    </p>
+            {items.map((item) => {
+              const summary = runSummaries[item.id];
+              return (
+                <article className="watch" key={item.id}>
+                  <div className="watchTop">
+                    <div>
+                      <Link
+                        className="cardTitleLink"
+                        to={`/watches/${item.id}`}
+                      >
+                        {item.name}
+                      </Link>
+                      <p>
+                        {[item.year, item.makeModel, item.part].filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                    </div>
+                    <span className="statusMeta statusMeta--outline">
+                      {item.enabled ? "Enabled" : "Disabled"}
+                    </span>
                   </div>
-                  <span className={`badge ${item.enabled ? "green" : "slate"}`}>
-                    {item.enabled ? "Enabled" : "Disabled"}
-                  </span>
-                </div>
 
-                <p className="criteria">
-                  {[
-                    item.location || "Any location",
-                    item.refinement?.label,
-                  ].filter(Boolean).join(" · ")}
-                </p>
-
-                <div className="badges">
-                  <WatchHealthBadge health={item.health} />
-                  <span
-                    className={`badge ${
-                      item.scheduleEnabled ? "blue" : "slate"
-                    }`}
-                  >
-                    {item.scheduleEnabled
-                      ? frequencies[item.runFrequency]
-                      : "Not scheduled"}
-                  </span>
-                  {item.refinement?.label && (
-                    <span className="badge slate">{item.refinement.label}</span>
-                  )}
-                </div>
-
-                {item.health?.status === "failing" && (
-                  <p className="notice error">
-                    {failureMessage(item.health) ?? "Scheduled search failed"}
-                  </p>
-                )}
-
-                <dl>
-                  <div>
-                    <dt>Location</dt>
-                    <dd>{item.location || "Any"}</dd>
-                  </div>
-                  <div>
-                    <dt>Schedule</dt>
-                    <dd>
+                  <div className="badges">
+                    <WatchHealthBadge health={item.health} />
+                    <span className="statusMeta">
                       {item.scheduleEnabled
                         ? frequencies[item.runFrequency]
-                        : "Manual"}
-                    </dd>
+                        : "Not scheduled"}
+                    </span>
+                    {item.refinement?.label && (
+                      <span className="statusMeta statusMeta--outline">
+                        {item.refinement.label}
+                      </span>
+                    )}
                   </div>
-                  <div>
-                    <dt>Last run</dt>
-                    <dd>
-                      {formatDate(lastRuns[item.id], undefined, {
-                        fallback: "Not run yet",
-                      })}
-                    </dd>
-                  </div>
-                </dl>
 
-                <div className="actions cardActions">
-                  <Link className="buttonLink quiet" to={`/watches/${item.id}`}>
-                    Open
-                  </Link>
-                  <Link
-                    className="buttonLink quiet"
-                    to={`/watches/${item.id}/edit`}
-                  >
-                    Edit
-                  </Link>
-                  <button
-                    type="button"
-                    disabled={running === item.id}
-                    onClick={() => execute(item)}
-                  >
-                    {running === item.id ? "Running…" : "Run"}
-                  </button>
-                  <button
-                    type="button"
-                    className="quiet"
-                    onClick={() => update(item, { enabled: !item.enabled })}
-                  >
-                    {item.enabled ? "Disable" : "Enable"}
-                  </button>
-                  <button
-                    type="button"
-                    className="danger"
-                    onClick={() => remove(item)}
-                  >
-                    Delete
-                  </button>
-                </div>
-              </article>
-            ))}
+                  {item.health?.status === "failing" && (
+                    <p className="notice error" aria-live="polite">
+                      {failureMessage(item.health) ?? "Scheduled search failed"}
+                    </p>
+                  )}
+
+                  <dl>
+                    <div>
+                      <dt>Last run</dt>
+                      <dd className="tnum">
+                        {formatDate(summary?.startedAt, undefined, {
+                          fallback: "—",
+                        })}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Active listings</dt>
+                      <dd className="tnum">
+                        {summary?.listingCount ?? "—"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>New</dt>
+                      <dd
+                        className={`tnum ${
+                          (summary?.newListingCount ?? 0) > 0
+                            ? "newHighlight"
+                            : ""
+                        }`}
+                      >
+                        {summary?.newListingCount ?? "—"}
+                      </dd>
+                    </div>
+                  </dl>
+
+                  <div className="actions cardActions">
+                    <Link
+                      className="buttonLink quiet"
+                      to={`/watches/${item.id}`}
+                    >
+                      Open
+                    </Link>
+                    <button
+                      type="button"
+                      disabled={running === item.id}
+                      onClick={() => execute(item)}
+                      className="buttonLink quiet"
+                    >
+                      {running === item.id ? "Running…" : "Run"}
+                    </button>
+                    <details className="overflowMenu">
+                      <summary
+                        className="overflowMenuTrigger"
+                        aria-label="More actions"
+                      >
+                        ⋯
+                      </summary>
+                      <ul className="overflowMenuList">
+                        <li>
+                          <button
+                            type="button"
+                            className="overflowMenuItem"
+                            onClick={() => navigate(`/watches/${item.id}/edit`)}
+                          >
+                            Edit
+                          </button>
+                        </li>
+                        <li>
+                          <button
+                            type="button"
+                            className="overflowMenuItem quiet"
+                            onClick={() =>
+                              update(item, { enabled: !item.enabled })}
+                          >
+                            {item.enabled ? "Disable" : "Enable"}
+                          </button>
+                        </li>
+                        <li>
+                          <button
+                            type="button"
+                            className="overflowMenuItem danger"
+                            onClick={() => remove(item)}
+                          >
+                            Delete
+                          </button>
+                        </li>
+                      </ul>
+                    </details>
+                  </div>
+                </article>
+              );
+            })}
           </section>
         )}
+
+      {deleteConfirm && (
+        <ConfirmDialog
+          open
+          title={`Delete "${deleteConfirm.name}"`}
+          description="This cannot be undone. The saved search and its run history will be removed."
+          confirmLabel="Delete"
+          cancelLabel="Cancel"
+          onConfirm={handleDeleteConfirm}
+          onCancel={() => setDeleteConfirm(null)}
+        />
+      )}
     </main>
   );
 }
@@ -283,6 +351,7 @@ export function WatchForm() {
     id ? [] : undefined,
   );
   const [error, setError] = useState<string>();
+  const [resolving, setResolving] = useState(false);
 
   useEffect(() => {
     Promise.all([catalog(), id ? watch(id) : Promise.resolve(undefined)]).then(
@@ -324,6 +393,7 @@ export function WatchForm() {
     const validation = validate();
     if (validation) return setError(validation);
     setError(undefined);
+    setResolving(true);
     try {
       const result = await resolveWatch(payload(draft));
       if (result.status === "ready") setRefinements([]);
@@ -334,6 +404,8 @@ export function WatchForm() {
           ? cause.message
           : "Could not resolve refinements",
       );
+    } finally {
+      setResolving(false);
     }
   };
 
@@ -518,8 +590,12 @@ export function WatchForm() {
         <div className="actions" style={{ marginTop: 12 }}>
           {refinements === undefined
             ? (
-              <button type="button" onClick={continueToRefinement}>
-                Continue
+              <button
+                type="button"
+                onClick={continueToRefinement}
+                disabled={resolving}
+              >
+                {resolving ? "Checking Car-Part options…" : "Continue"}
               </button>
             )
             : <button type="submit">Save saved search</button>}

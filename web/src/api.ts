@@ -31,6 +31,7 @@ export type {
   DashboardDto as Dashboard,
   ListingChangeDto as ListingChange,
   NotificationDto as Notification,
+  NotificationListDto as NotificationList,
   RefinementResultDto as RefinementResult,
   RunDto as Run,
   SelectOptionDto as SelectOption,
@@ -68,21 +69,38 @@ export const refreshCatalog = () =>
     method: "POST",
   }, 45_000);
 export const notifications = (
-  options: { all?: boolean; watchId?: string; type?: string } = {},
-) =>
-  call<NotificationListDto>(
-    `/api/notifications?status=${options.all ? "all" : "unread"}${
-      options.watchId ? `&watchId=${encodeURIComponent(options.watchId)}` : ""
-    }${options.type ? `&type=${encodeURIComponent(options.type)}` : ""}`,
-  );
+  options: {
+    all?: boolean;
+    watchId?: string;
+    type?: string;
+    limit?: number;
+    offset?: number;
+  } = {},
+) => {
+  const params = new URLSearchParams({
+    status: options.all ? "all" : "unread",
+  });
+  if (options.watchId) params.set("watchId", options.watchId);
+  if (options.type) params.set("type", options.type);
+  if (options.limit !== undefined) params.set("limit", String(options.limit));
+  if (options.offset !== undefined && options.offset > 0) {
+    params.set("offset", String(options.offset));
+  }
+  return call<NotificationListDto>(`/api/notifications?${params.toString()}`);
+};
 export const markRead = (id: string) =>
   call<OkResponseDto>(`/api/notifications/${id}/read`, { method: "POST" });
-export const markAllRead = (watchId?: string) =>
-  call<OkResponseDto>("/api/notifications/mark-all-read", {
+export const markAllRead = (watchId?: string, eventType?: string) => {
+  const payload: { watchId?: string; eventType?: string } = {};
+  if (watchId) payload.watchId = watchId;
+  if (eventType) payload.eventType = eventType;
+  const hasBody = Object.keys(payload).length > 0;
+  return call<OkResponseDto>("/api/notifications/mark-all-read", {
     method: "POST",
-    headers: watchId ? { "content-type": "application/json" } : undefined,
-    body: watchId ? JSON.stringify({ watchId }) : undefined,
+    headers: hasBody ? { "content-type": "application/json" } : undefined,
+    body: hasBody ? JSON.stringify(payload) : undefined,
   });
+};
 export const refreshUnreadCount = () =>
   globalThis.dispatchEvent(new Event("new-parts-count-changed"));
 

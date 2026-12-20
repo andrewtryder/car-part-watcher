@@ -14,15 +14,26 @@ export const failureMessage = (health?: WatchHealthDto) => {
 
 export function WatchHealthBadge({ health }: { health?: WatchHealthDto }) {
   if (!health || health.status === "never_run") {
-    return <span className="badge slate">Never run</span>;
+    return (
+      <span className="statusDot statusDot--never_run">
+        <span className="statusDot__dot" aria-hidden="true" />
+        Never run
+      </span>
+    );
   }
   if (health.status === "failing") {
     return (
-      <span className="badge red">
+      <span className="statusDot statusDot--failing">
+        <span className="statusDot__dot" aria-hidden="true" />
         Failed {health.consecutiveScheduledFailures}{" "}
         scheduled run{health.consecutiveScheduledFailures === 1 ? "" : "s"}
       </span>
     );
   }
-  return <span className="badge green">Healthy</span>;
+  return (
+    <span className="statusDot statusDot--healthy">
+      <span className="statusDot__dot" aria-hidden="true" />
+      Healthy
+    </span>
+  );
 }
