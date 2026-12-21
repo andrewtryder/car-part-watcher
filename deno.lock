@@ -31,17 +31,17 @@
     "jsr:@std/tar@~0.1.10": "0.1.10",
     "jsr:@std/text@^1.0.19": "1.0.19",
     "npm:@tailwindcss/vite@^4.3.5": "4.3.5_vite@8.4.4",
-    "npm:@testing-library/react@16.3.3": "16.3.3_@testing-library+dom@10.4.2_@types+react@19.3.4_@types+react-dom@19.3.0__@types+react@19.3.4_react@19.3.1_react-dom@19.3.1",
-    "npm:@trpc/client@^11.18.0": "11.18.0_@trpc+server@11.18.0_typescript@7.0.2",
+    "npm:@testing-library/react@16.3.3": "16.3.3_@testing-library+dom@10.4.2_@types+react@19.3.4_@types+react-dom@19.3.0__@types+react@19.3.4_react@19.3.1_react-dom@19.3.1__react@19.3.1",
+    "npm:@trpc/client@^11.18.0": "11.18.0_@trpc+server@11.18.0__typescript@7.0.2_typescript@7.0.2",
     "npm:@trpc/server@^11.18.0": "11.18.0_typescript@7.0.2",
     "npm:@types/react-dom@^19.3.0": "19.3.0_@types+react@19.3.4",
-    "npm:@types/react@^19.3.3": "19.3.4",
+    "npm:@types/react@^19.3.4": "19.3.4",
     "npm:@types/ws@^8.18.1": "8.18.1",
-    "npm:@vitejs/plugin-react@^6.3.0": "6.3.1_vite@8.4.4",
+    "npm:@vitejs/plugin-react@^6.3.1": "6.3.1_vite@8.4.4",
     "npm:event-source-polyfill@^1.0.31": "1.0.31",
-    "npm:happy-dom@21.0.3": "21.0.3",
+    "npm:happy-dom@21.0.4": "21.0.4",
     "npm:linkedom@0.18.12": "0.18.12",
-    "npm:lucide-react@^1.82.0": "1.94.0_@types+react@19.3.4_react@19.3.1",
+    "npm:lucide-react@^1.94.0": "1.94.0_@types+react@19.3.4_react@19.3.1",
     "npm:nodemailer@7.0.13": "7.0.13",
     "npm:open@^10.2.0": "10.2.0",
     "npm:pg-connection-string@^2.14.0": "2.14.0",
@@ -49,12 +49,12 @@
     "npm:playwright@1.58.2": "1.58.2",
     "npm:postgres@3.4.7": "3.4.7",
     "npm:react-dom@^19.3.1": "19.3.1_react@19.3.1",
-    "npm:react-router-dom@^7.18.7": "7.18.8_react@19.3.1_react-dom@19.3.1_@types+react@19.3.4",
+    "npm:react-router-dom@^7.18.8": "7.18.8_react@19.3.1_react-dom@19.3.1__react@19.3.1_@types+react@19.3.4",
     "npm:react@^19.3.1": "19.3.1",
     "npm:superjson@^2.2.6": "2.2.6",
     "npm:tailwindcss@^4.3.5": "4.3.5",
     "npm:temporal-polyfill@~0.3.2": "0.3.2",
-    "npm:vite@^8.4.0": "8.4.4",
+    "npm:vite@^8.4.4": "8.4.4",
     "npm:ws@^8.18.3": "8.21.3",
     "npm:zod@^4.1.5": "4.6.2"
   },
@@ -440,7 +440,7 @@
         "pretty-format"
       ]
     },
-    "@testing-library/react@16.3.3_@testing-library+dom@10.4.2_@types+react@19.3.4_@types+react-dom@19.3.0__@types+react@19.3.4_react@19.3.1_react-dom@19.3.1": {
+    "@testing-library/react@16.3.3_@testing-library+dom@10.4.2_@types+react@19.3.4_@types+react-dom@19.3.0__@types+react@19.3.4_react@19.3.1_react-dom@19.3.1__react@19.3.1": {
       "integrity": "sha512-Uo193NgQbPMz6lrrhtRQQFcMC6Re/ELLFbbuVL30WDlZxlpZf9/lMHTAVxPRLw1q1iu9OJmR1c2BLiENRstdBg==",
       "dependencies": [
         "@babel/runtime",
@@ -455,7 +455,7 @@
         "@types/react-dom"
       ]
     },
-    "@trpc/client@11.18.0_@trpc+server@11.18.0_typescript@7.0.2": {
+    "@trpc/client@11.18.0_@trpc+server@11.18.0__typescript@7.0.2_typescript@7.0.2": {
       "integrity": "sha512-wOqeg3Fvl25V1ZisQhUD3K8G60ZJDlSGJNSyeXrLH24xAo5w6GSR2Kzb1cSNY9Y+IQ2YZvYGZstBU+V/ulo/ow==",
       "dependencies": [
         "@trpc/server",
@@ -744,8 +744,8 @@
     "graceful-fs@4.2.12": {
       "integrity": "sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw=="
     },
-    "happy-dom@21.0.3": {
-      "integrity": "sha512-PesNgu5BnIEmAwzKGewB3K1ORFeznFZJ4JrRz89ea1wkHnxskdpzX9sN/+zb4KO6k8oSMhyJSj/cwXAFrYBBNA==",
+    "happy-dom@21.0.4": {
+      "integrity": "sha512-tFm+GaLBgo6o0awHnvHaNoraVo27qJ+2tZEtZ+cIa08hXbeitrxAJajLI05hsUy/2/YTKcUjQYzHe5mCcraLBw==",
       "dependencies": [
         "@types/node",
         "@types/whatwg-mimetype",
@@ -975,7 +975,7 @@
     "react-is@17.0.2": {
       "integrity": "sha512-w2GsyukL62IJnlaff/nRegPQR94C/XXamvMWmSHRJ4y7Ts/4ocGRmTHvOs8PSE6pB3dWOrD/nueuU5sduBsQ4w=="
     },
-    "react-router-dom@7.18.8_react@19.3.1_react-dom@19.3.1_@types+react@19.3.4": {
+    "react-router-dom@7.18.8_react@19.3.1_react-dom@19.3.1__react@19.3.1_@types+react@19.3.4": {
       "integrity": "sha512-tBoMzcF25ShzymD2MtGwU7DZ08PXebgwGbHXS2VZS13Y0Ghm0K0cKxire4/WFaPxcZlpNFJNpa4byabt6l1sAQ==",
       "dependencies": [
         "react",
@@ -983,7 +983,7 @@
         "react-router"
       ]
     },
-    "react-router@7.18.8_@types+react@19.3.4_react@19.3.1_react-dom@19.3.1": {
+    "react-router@7.18.8_@types+react@19.3.4_react@19.3.1_react-dom@19.3.1__react@19.3.1": {
       "integrity": "sha512-LnPnMZTy6gMR7HWjFAC30coppvwdLOfLgjG0qCkagWg5lc6mwlZngf1UxIW4iONj/DM91q+uttSr4w298Jytsw==",
       "dependencies": [
         "@types/react",
@@ -1134,15 +1134,15 @@
       "npm:@tailwindcss/vite@^4.3.5",
       "npm:@testing-library/react@16.3.3",
       "npm:@types/react-dom@^19.3.0",
-      "npm:@types/react@^19.3.3",
-      "npm:@vitejs/plugin-react@^6.3.0",
-      "npm:happy-dom@21.0.3",
-      "npm:lucide-react@^1.82.0",
+      "npm:@types/react@^19.3.4",
+      "npm:@vitejs/plugin-react@^6.3.1",
+      "npm:happy-dom@21.0.4",
+      "npm:lucide-react@^1.94.0",
       "npm:react-dom@^19.3.1",
-      "npm:react-router-dom@^7.18.7",
+      "npm:react-router-dom@^7.18.8",
       "npm:react@^19.3.1",
       "npm:tailwindcss@^4.3.5",
-      "npm:vite@^8.4.0"
+      "npm:vite@^8.4.4"
     ]
   }
 }
