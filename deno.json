@@ -10,6 +10,9 @@
       "tags": ["recommended"]
     }
   },
+  "fmt": {
+    "exclude": ["CHANGELOG.md"]
+  },
   "tasks": {
     "fmt": "deno fmt",
     "fmt:check": "deno fmt --check",
